@@ -7,6 +7,9 @@ import { CanvasToolbar } from './components/CanvasToolbar';
 import { PresetStrip } from './components/PresetStrip';
 import { InspectorShell } from './components/InspectorShell';
 import { useSettingsHistory } from './hooks/useSettingsHistory';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { TextPanel } from './components/inspector/TextPanel';
+import { FlipDiscShapePanel } from './components/inspector/FlipDiscShapePanel';
 import { FlipDiscConfig } from './flipDisc/types';
 import { applyFlipDiscPreset, FLIP_DISC_PRESETS } from './flipDisc/presets';
 import { FlipDiscCanvas, FlipDiscImageActions } from './flipDisc/FlipDiscCanvas';
@@ -39,6 +42,8 @@ export default function App() {
   // undo/redo stack once a fresh edit branches off from a undone state.
   const [historyCursor, setHistoryCursor] = useState<number | null>(null);
   const [isControlsOpen, setIsControlsOpen] = useState(true);
+  // Wide enough for three columns: Text on the left, canvas + presets in the middle, effects on the right.
+  const isWide = useMediaQuery('(min-width: 1280px)');
   const [fps, setFps] = useState(60);
   const [dotCount, setDotCount] = useState(12000);
 
@@ -214,8 +219,9 @@ export default function App() {
 
   return (
     <div className="w-screen h-screen flex flex-col overflow-hidden select-none" style={{ background: 'var(--bg)' }}>
-      {/* Redesign V1-B layout (spec section 3): new header, canvas card + floating toolbar, preset
-          strip below canvas, inspector card + icon rail on the right. */}
+      {/* Redesign V1-B layout (spec section 3), feedback pass: Text/Hình dạng panel in its own left
+          column, canvas card + floating toolbar with the preset strip below it in the middle, and the
+          effect/color/history inspector + icon rail on the right. */}
       <HeaderBar
         engineMode={isFlipDisc ? 'flip_disc' : 'kinetic'}
         state={state}
@@ -233,6 +239,20 @@ export default function App() {
       />
 
       <div className="flex-1 flex overflow-hidden gap-4 p-4 min-h-0">
+        {isControlsOpen && isWide && (
+          <aside
+            className="w-[320px] shrink-0 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-y-auto text-[var(--ink)]"
+            style={{ fontFamily: 'var(--font-ui)' }}
+            aria-label={isFlipDisc ? 'Hình dạng' : 'Text'}
+          >
+            {isFlipDisc ? (
+              <FlipDiscShapePanel config={flipDiscConfig} onUpdateConfig={handleUpdateFlipDiscConfig} />
+            ) : (
+              <TextPanel state={state} onUpdateState={handleUpdateState} />
+            )}
+          </aside>
+        )}
+
         <div className="flex-1 min-w-0 flex flex-col gap-3.5 min-h-0">
           <div className="flex-1 relative min-h-0">
             <CanvasToolbar
@@ -291,11 +311,11 @@ export default function App() {
                 onClearHistory={clearHistory}
                 onRemoveHistoryEntry={removeEntry}
                 flipDiscConfig={flipDiscConfig}
-                flipDiscPresetId={flipDiscPresetId}
                 onUpdateFlipDiscConfig={handleUpdateFlipDiscConfig}
                 flipDiscImageActionsRef={flipDiscImageActionsRef}
                 flipDiscFrontImageStatus={flipDiscFrontImageStatus}
                 flipDiscBackImageStatus={flipDiscBackImageStatus}
+                showTextInRail={!isWide}
               />
             </div>
           </>

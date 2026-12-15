@@ -1,4 +1,8 @@
 import React, { useMemo, useState } from 'react';
+
+// Static preview images captured from each preset (public/thumbnails/<preset id>.webp). A card whose
+// image is missing falls back to its color swatch.
+const thumbnailUrl = (id: string) => `/thumbnails/${id}.webp`;
 import { RenderState, PresetCategory } from '../types';
 import { PRESETS } from '../data/presets';
 import { FLIP_DISC_PRESETS } from '../flipDisc/presets';
@@ -60,6 +64,7 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
   const [filter, setFilter] = useState<Filter>('pinned');
   const [expanded, setExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [brokenThumbs, setBrokenThumbs] = useState<Set<string>>(() => new Set());
 
   const handleCopyCard = async (e: React.SyntheticEvent, card: StripCard) => {
     e.stopPropagation();
@@ -137,12 +142,23 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
       style={{ borderColor: card.isActive ? 'var(--ink)' : 'var(--border)', borderWidth: card.isActive ? 2 : 1 }}
     >
       <div
-        className="h-[84px] flex items-center justify-center gap-1.5"
+        className="h-[84px] flex items-center justify-center gap-1.5 overflow-hidden"
         style={{ background: card.swatch[1] || '#0b1020' }}
       >
-        {card.swatch.map((c, i) => (
-          <span key={i} className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: c }} />
-        ))}
+        {brokenThumbs.has(card.id) ? (
+          card.swatch.map((c, i) => (
+            <span key={i} className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: c }} />
+          ))
+        ) : (
+          <img
+            src={thumbnailUrl(card.id)}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            className="w-full h-full object-cover"
+            onError={() => setBrokenThumbs((prev) => new Set(prev).add(card.id))}
+          />
+        )}
       </div>
       <span
         role="button"

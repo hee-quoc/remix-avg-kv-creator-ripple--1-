@@ -164,4 +164,27 @@
 /* Wraps a not-yet-restyled legacy control component embedded inside a redesigned panel (P4) — a
    clearly-bounded "island" rather than letting its old dark/Tailwind styling clash inline with the
    new light/dark token system around it. Remove once that component gets its own redesign pass. */
-.kv-legacy-embed { background: #0a0a0a; border: 1px solid #222; border-radius: var(--radius-input); padding: 12px; }
+.kv-legacy-embed { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-input); padding: 12px; color: var(--ink); }
+
+/* Feedback pass — remap the legacy components' hardcoded dark/neon Tailwind colors onto the theme
+   tokens, so the island follows light/dark mode and the panel's type instead of a fixed black box with
+   cyan mono text. Matches on class substrings; later rules win at equal specificity. */
+.kv-legacy-embed .font-mono { font-family: var(--font-ui); }
+.kv-legacy-embed [class*='text-white'],
+.kv-legacy-embed [class*='text-[#ccc]'],
+.kv-legacy-embed [class*='text-[#E0E0E0]'],
+.kv-legacy-embed [class*='text-[#cbd5e1]'] { color: var(--ink); }
+.kv-legacy-embed [class*='text-[#888'],
+.kv-legacy-embed [class*='text-[#777]'],
+.kv-legacy-embed [class*='text-[#666]'],
+.kv-legacy-embed [class*='text-[#aaa]'],
+.kv-legacy-embed [class*='text-[#a8957e]'] { color: var(--muted); }
+.kv-legacy-embed [class*='text-[#00F0FF]'] { color: var(--modified-ink); }
+.kv-legacy-embed [class*='bg-[#0'],
+.kv-legacy-embed [class*='bg-[#1'],
+.kv-legacy-embed [class*='bg-[#29'] { background-color: var(--surface); }
+.kv-legacy-embed [class*='bg-[#222]'] { background-color: var(--track); }
+.kv-legacy-embed [class*='border-[#'] { border-color: var(--border); }
+.kv-legacy-embed [class*='bg-[#00F0FF]'] { background-color: var(--modified-bg); }
+.kv-legacy-embed [class*='border-[#00F0FF]'] { border-color: var(--modified); }
+.kv-legacy-embed [class*='accent-[#00F0FF]'] { accent-color: var(--modified); }
