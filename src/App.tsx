@@ -241,7 +241,7 @@ export default function App() {
       <div className="flex-1 flex overflow-hidden gap-4 p-4 min-h-0">
         {isControlsOpen && isWide && (
           <aside
-            className="w-[320px] shrink-0 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-y-auto text-[var(--ink)]"
+            className="kv-compact w-[320px] shrink-0 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-y-auto text-[var(--ink)]"
             style={{ fontFamily: 'var(--font-ui)' }}
             aria-label={isFlipDisc ? 'Hình dạng' : 'Text'}
           >
@@ -295,7 +295,7 @@ export default function App() {
                 shrink below ~50% of the viewport on narrow screens (spec section 3, responsive). */}
             <div className="fixed inset-0 bg-black/40 z-30 lg:hidden" onClick={() => setIsControlsOpen(false)} />
             <div
-              className="fixed inset-x-0 bottom-0 h-[75vh] rounded-t-[var(--radius-card)] z-40 overflow-hidden
+              className="kv-compact fixed inset-x-0 bottom-0 h-[75vh] rounded-t-[var(--radius-card)] z-40 overflow-hidden
                          md:inset-x-auto md:bottom-auto md:top-0 md:right-0 md:h-full md:w-[380px] md:rounded-t-none md:rounded-l-[var(--radius-card)]
                          lg:static lg:w-[400px] lg:h-auto lg:rounded-[var(--radius-card)] lg:z-auto lg:shrink-0"
             >

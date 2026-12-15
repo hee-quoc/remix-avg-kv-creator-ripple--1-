@@ -2237,7 +2237,13 @@ export function computeParticles(
       }
       charVal = effectiveCharset[charIdx];
       const baseFontSize = grid.asciiFontSize || 14;
-      asciiSize = grid.asciiVariableSize ? Math.max(8, baseFontSize * (0.6 + sharedWaveRes.value * 0.8)) : baseFontSize;
+      // Variable size follows finalRadius — the same value every other dot shape is sized by — so
+      // ASCII gets the identical ripple: wave amplitude, SDF edge falloff and audio size all apply.
+      // (It used to be base * (0.6 + wave * 0.8), which ignored amplitude and the logo edge, so the
+      // characters barely pulsed next to the other shapes.) baseFontSize = glyph size at maxRadius.
+      asciiSize = grid.asciiVariableSize
+        ? Math.max(4, Math.round(baseFontSize * (finalRadius / Math.max(0.1, grid.maxRadius))))
+        : baseFontSize;
     }
 
     // Data Constellation telemetry label for prominent nodes

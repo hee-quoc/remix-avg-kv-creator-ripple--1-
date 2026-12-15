@@ -188,3 +188,11 @@
 .kv-legacy-embed [class*='bg-[#00F0FF]'] { background-color: var(--modified-bg); }
 .kv-legacy-embed [class*='border-[#00F0FF]'] { border-color: var(--modified); }
 .kv-legacy-embed [class*='accent-[#00F0FF]'] { accent-color: var(--modified); }
+
+/* Compact panel scale — the side panels and preset strip felt cramped at 100%, so on desktop they
+   render at 88% (text, paddings and the fixed column widths all shrink together, giving the canvas
+   the space back). zoom is used instead of transform so layout, scrolling and pointer hit-testing
+   on sliders stay correct. Mobile overlays keep full size for touch targets. */
+@media (min-width: 1024px) {
+  .kv-compact { zoom: 0.88; }
+}

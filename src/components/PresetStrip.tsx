@@ -186,7 +186,7 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
 
   return (
     <div
-      className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-3.5 flex flex-col gap-3"
+      className="kv-compact bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-3.5 flex flex-col gap-3"
       style={{ fontFamily: 'var(--font-ui)' }}
     >
       <strong className="text-sm">Presets</strong>

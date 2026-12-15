@@ -69,6 +69,11 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
 
   return (
     <div className="p-4 flex flex-col gap-4">
+      {/* Pulled out of "Nâng cao" on request — it's the single most-used switch (logo-only vs full
+          field), so it sits above the sub-tabs and stays visible on every one of them. */}
+      <div className="rounded-[var(--radius-input)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
+        <RegistryControl control={get('grid.hideBackgroundDots')} state={state} onUpdate={onUpdateState} />
+      </div>
       <Segmented
         value={sub}
         onChange={(v) => setSub(v as SubTab)}
@@ -119,7 +124,6 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
           </div>
 
           <Accordion title="Nâng cao" storageKey="kv.effect.shape.advanced">
-            <RegistryControl control={get('grid.hideBackgroundDots')} state={state} onUpdate={onUpdateState} />
             <RegistryControl control={get('style.enableMultiColor')} state={state} onUpdate={onUpdateState} />
             <RegistryControl control={get('style.extrusionDepth')} state={state} onUpdate={onUpdateState} />
 
