@@ -2488,6 +2488,8 @@ const CURATED_PRESETS: Preset[] = [
     id: 'mesh_net_goal',
     name: '11. Mesh Net',
     category: 'Sports',
+    // Hidden from the preset strip on request; kept in the file so it can be brought back.
+    hidden: true,
     description: 'Lưới dây sine 3D chuyển động phủ theo chữ "GOAL IMPACT", phong cách công nghệ xanh lá trên nền đen.',
     compositionMode: 'full_molecule',
     defaultVisualStyle: 'dot_matrix',

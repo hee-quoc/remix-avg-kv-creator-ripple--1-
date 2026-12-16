@@ -10,7 +10,6 @@ import { StitchCraftControls } from '../StitchCraftControls';
 import { ModularStripControls } from '../ModularStripControls';
 import { TypographyRippleControls } from '../TypographyRippleControls';
 import { TypographyBoxControls } from '../TypographyBoxControls';
-import { MeshNetControls } from '../MeshNetControls';
 import { SpeedStripeControls } from '../SpeedStripeControls';
 import { MultiColorDotControls } from '../MultiColorDotControls';
 import { Radial3DControls } from '../Radial3DControls';
@@ -38,7 +37,7 @@ const DOT_SHAPES = [
   { id: 'woven', label: 'Dệt vải' },
   { id: 'original_stitch', label: 'Thêu gốc' },
   { id: 'typography_box', label: 'Hộp chữ' },
-  { id: 'mesh_net', label: 'Lưới sine' },
+  // 'mesh_net' (Lưới sine) hidden on request, together with the 11. Mesh Net preset.
   { id: 'speed_stripe', label: 'Vạch tốc độ' },
   { id: 'ascii', label: 'ASCII' },
   { id: 'extruded_block', label: 'Khối 2.5D' },
@@ -152,7 +151,6 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
               )}
               {state.compositionMode === 'typography_ripple' && <TypographyRippleControls state={state} onUpdateState={onUpdateState} />}
               {state.grid.dotShape === 'typography_box' && <TypographyBoxControls state={state} onUpdateState={onUpdateState} />}
-              {state.grid.dotShape === 'mesh_net' && <MeshNetControls state={state} onUpdateState={onUpdateState} />}
               {state.grid.dotShape === 'speed_stripe' && <SpeedStripeControls state={state} onUpdateState={onUpdateState} />}
               <MultiColorDotControls state={state} onUpdateState={onUpdateState} />
               <CustomSvgLayerControls state={state} onUpdateState={onUpdateState} />
