@@ -797,9 +797,9 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className={`relative aspect-[16/9] flex items-center justify-center rounded-lg overflow-hidden shadow-2xl border border-[#222]/80 bg-black/40 touch-none shrink-0 ${
-          state.wave.pattern === 'radial_3d' ? 'cursor-move' : 'cursor-crosshair'
-        }`}
+        className={`relative aspect-[16/9] flex items-center justify-center rounded-lg overflow-hidden shadow-2xl border border-[#222]/80 touch-none shrink-0 ${
+          state.transparentBg ? 'kv-checkerboard' : 'bg-black/40'
+        } ${state.wave.pattern === 'radial_3d' ? 'cursor-move' : 'cursor-crosshair'}`}
       >
         <canvas
           ref={canvasRef}

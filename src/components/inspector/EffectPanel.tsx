@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { RenderState } from '../../types';
 import { CONTROL_REGISTRY } from '../../data/controlRegistry';
 import { RegistryControl } from '../RegistryControl';
-import { Segmented, Accordion, RangeSlider } from '../ui';
+import { Segmented, Accordion, RangeSlider, Toggle } from '../ui';
 import { CustomSvgLayerControls } from '../CustomSvgLayerControls';
 import { AsciiControls } from '../AsciiControls';
 import { TangentLineControls } from '../TangentLineControls';
@@ -69,10 +69,20 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
 
   return (
     <div className="p-4 flex flex-col gap-4">
-      {/* Pulled out of "Nâng cao" on request — it's the single most-used switch (logo-only vs full
-          field), so it sits above the sub-tabs and stays visible on every one of them. */}
-      <div className="rounded-[var(--radius-input)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
-        <RegistryControl control={get('grid.hideBackgroundDots')} state={state} onUpdate={onUpdateState} />
+      {/* Background fill on/off (state.transparentBg), pulled out of the export menu on request so it
+          sits above the sub-tabs on every one of them. Off = transparent canvas (checkerboard preview)
+          and transparent PNG/SVG/video exports — same field the "Nền trong suốt" export toggle uses. */}
+      <div className="rounded-[var(--radius-input)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 flex flex-col gap-1.5">
+        <Toggle
+          label="Hiện màu nền"
+          checked={!state.transparentBg}
+          onChange={(on) => onUpdateState((prev) => ({ ...prev, transparentBg: !on }))}
+        />
+        {state.transparentBg && (
+          <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
+            Nền trong suốt — file PNG / SVG / video xuất ra sẽ không có nền.
+          </span>
+        )}
       </div>
       <Segmented
         value={sub}
@@ -124,6 +134,7 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
           </div>
 
           <Accordion title="Nâng cao" storageKey="kv.effect.shape.advanced">
+            <RegistryControl control={get('grid.hideBackgroundDots')} state={state} onUpdate={onUpdateState} />
             <RegistryControl control={get('style.enableMultiColor')} state={state} onUpdate={onUpdateState} />
             <RegistryControl control={get('style.extrusionDepth')} state={state} onUpdate={onUpdateState} />
 
