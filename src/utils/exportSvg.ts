@@ -61,7 +61,8 @@ export function generateSVGFromParticles(
   }
 
   // Optional Data Constellation connecting lines — see the matching gate in KineticCanvas.tsx.
-  if (style.visualStyle === 'data_constellation' && style.showConnections) {
+  // Never on ASCII: on a dense character grid the links turn into a mesh of lines through the glyphs.
+  if (style.visualStyle === 'data_constellation' && style.showConnections && state.grid.dotShape !== 'ascii') {
     const linesGroup = document.createElementNS(SVG_NS, 'g');
     linesGroup.setAttribute('id', 'constellation-connections');
     renderConstellationLinesToSVG(

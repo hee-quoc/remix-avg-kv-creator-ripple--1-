@@ -401,7 +401,7 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
       // Optional Data Constellation connecting lines — strictly gated on the Data Constellation
       // visual style itself (never a leftover/copy-pasted constellationMaxDistance value alone) AND
       // the explicit Show Connections toggle, which defaults to false.
-      if (currentState.style.visualStyle === 'data_constellation' && currentState.style.showConnections) {
+      if (currentState.style.visualStyle === 'data_constellation' && currentState.style.showConnections && currentState.grid.dotShape !== 'ascii') {
         renderConstellationLinesToCanvas(
           ctx,
           particles,
@@ -699,7 +699,7 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
       renderKVLayoutToCanvas(ctx, state.kvLayout, DESIGN_WIDTH, DESIGN_HEIGHT);
     }
 
-    if (state.style.visualStyle === 'data_constellation' && state.style.showConnections) {
+    if (state.style.visualStyle === 'data_constellation' && state.style.showConnections && state.grid.dotShape !== 'ascii') {
       renderConstellationLinesToCanvas(
         ctx,
         fullQualityParticles,

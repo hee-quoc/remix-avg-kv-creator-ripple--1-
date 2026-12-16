@@ -3138,7 +3138,14 @@ const logoFromPreset = (
 };
 
 LOGO_PRESETS.push(
-  logoFromPreset('ascii_scan', 'logo_ascii', 'Logo · ASCII', 'Logo SVG dựng bằng ký tự ASCII trắng trên nền đen, chất liệu của preset ASCII.'),
+  (() => {
+    const p = logoFromPreset('ascii_scan', 'logo_ascii', 'Logo · ASCII', 'Logo SVG dựng bằng ký tự ASCII trắng trên nền đen, chất liệu của preset ASCII.');
+    // Stable ripple like the other logo presets (the source's flow/vector distortion pushes glyphs off
+    // the grid and breaks the arcs), and no constellation labels floating over the characters.
+    p.config.wave = { ...p.config.wave!, mode: 'stable' };
+    p.config.style = { ...p.config.style!, showConnections: false, constellationShowLabels: false };
+    return p;
+  })(),
   // Finance's ticker boxes are sized for big NEVO letters — shrunk so they fit the logo's thin arcs.
   logoFromPreset('finance_ticker', 'logo_finance', 'Logo · Finance', 'Logo SVG bằng các ô chữ ticker kiểu bảng tài chính, chất liệu của preset Finance.', {
     typographyBox: {

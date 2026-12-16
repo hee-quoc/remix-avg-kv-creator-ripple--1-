@@ -2241,8 +2241,11 @@ export function computeParticles(
       // ASCII gets the identical ripple: wave amplitude, SDF edge falloff and audio size all apply.
       // (It used to be base * (0.6 + wave * 0.8), which ignored amplitude and the logo edge, so the
       // characters barely pulsed next to the other shapes.) baseFontSize = glyph size at maxRadius.
+      // Range is compressed (half fixed, half ripple) so background glyphs stay readable instead of
+      // shrinking to ~4px dust next to wave-crest glyphs.
+      const sizeRatio = finalRadius / Math.max(0.1, grid.maxRadius);
       asciiSize = grid.asciiVariableSize
-        ? Math.max(4, Math.round(baseFontSize * (finalRadius / Math.max(0.1, grid.maxRadius))))
+        ? Math.max(6, Math.round(baseFontSize * (0.5 + 0.5 * sizeRatio)))
         : baseFontSize;
     }
 
