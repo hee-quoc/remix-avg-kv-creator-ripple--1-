@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { RenderState } from '../../types';
 import { CONTROL_REGISTRY } from '../../data/controlRegistry';
 import { RegistryControl } from '../RegistryControl';
-import { Segmented, Accordion, Slider } from '../ui';
-import { Upload, Link, Unlink } from 'lucide-react';
+import { Segmented } from '../ui';
+import { Upload } from 'lucide-react';
 
 interface TextPanelProps {
   state: RenderState;
@@ -11,6 +11,8 @@ interface TextPanelProps {
 }
 
 const FONT_OPTIONS = [
+  { name: 'Helvetica Neue', category: 'Swiss Neutral' },
+  { name: 'Neue Montreal', category: 'Grotesk (cần cài font)' },
   { name: 'Space Grotesk', category: 'Display Sans' },
   { name: 'Syne', category: 'Geometric Heavy' },
   { name: 'Instrument Serif', category: 'High Contrast Serif' },
@@ -51,7 +53,6 @@ const get = (id: string) => CONTROL_REGISTRY.find((c) => c.id === id)!;
  */
 export const TextPanel: React.FC<TextPanelProps> = ({ state, onUpdateState }) => {
   const [customFonts, setCustomFonts] = useState<{ name: string; category: string }[]>([]);
-  const [maskLinkAspect, setMaskLinkAspect] = useState(true);
 
   const handleFontFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -101,21 +102,6 @@ export const TextPanel: React.FC<TextPanelProps> = ({ state, onUpdateState }) =>
   };
 
   const maskMode = state.font.maskMode || 'text';
-  const scaleX = state.font.maskScaleX ?? state.font.maskScale ?? 1;
-  const scaleY = state.font.maskScaleY ?? state.font.maskScale ?? 1;
-
-  const setScale = (axis: 'x' | 'y', val: number) => {
-    onUpdateState((prev) => ({
-      ...prev,
-      font: {
-        ...prev.font,
-        maskScaleX: axis === 'x' ? val : maskLinkAspect ? val : prev.font.maskScaleX ?? prev.font.maskScale ?? 1,
-        maskScaleY: axis === 'y' ? val : maskLinkAspect ? val : prev.font.maskScaleY ?? prev.font.maskScale ?? 1,
-        maskScale: val
-      }
-    }));
-  };
-
   return (
     <div className="p-4 flex flex-col gap-5">
       <RegistryControl control={get('font.text')} state={state} onUpdate={onUpdateState} />
@@ -244,59 +230,7 @@ export const TextPanel: React.FC<TextPanelProps> = ({ state, onUpdateState }) =>
         />
       </div>
 
-      <Accordion title="Nâng cao" storageKey="kv.text.advanced">
-        <RegistryControl control={get('font.invertText')} state={state} onUpdate={onUpdateState} />
-
-        <div className="kv-ctl">
-          <div className="kv-ctl-head">
-            <label className="kv-ctl-label">Tỉ lệ mask</label>
-            <button
-              type="button"
-              onClick={() => setMaskLinkAspect((v) => !v)}
-              className="flex items-center gap-1 text-[10.5px] px-2 py-0.5 rounded-[var(--radius-pill)]"
-              style={{
-                border: `1px solid ${maskLinkAspect ? 'var(--modified)' : 'var(--border-strong)'}`,
-                color: maskLinkAspect ? 'var(--modified)' : 'var(--muted)',
-                background: maskLinkAspect ? 'var(--modified-bg)' : 'transparent'
-              }}
-            >
-              {maskLinkAspect ? <Link className="w-2.5 h-2.5" /> : <Unlink className="w-2.5 h-2.5" />}
-              {maskLinkAspect ? 'Đồng bộ' : 'Riêng'}
-            </button>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          {/* Hand-wired rather than RegistryControl — the "Đồng bộ" (linked) toggle above needs to
-              push the SAME value into both maskScaleX and maskScaleY when dragging either slider,
-              which RegistryControl's generic single-path setPath() call can't express (it was
-              previously wired straight to onUpdateState here, silently ignoring maskLinkAspect
-              entirely — dragging X never touched Y even in "linked" mode, so the mask would end up
-              non-uniformly stretched any time a user expected the link to hold). setScale (above)
-              already had the correct logic; it just wasn't connected to these sliders. */}
-          <Slider
-            label={get('font.maskScaleX').label.vi}
-            value={scaleX}
-            onChange={(v) => setScale('x', v)}
-            min={get('font.maskScaleX').min as number}
-            max={get('font.maskScaleX').max as number}
-            step={get('font.maskScaleX').step as number}
-            unit="x"
-            decimals={2}
-            defaultValue={1}
-          />
-          <Slider
-            label={get('font.maskScaleY').label.vi}
-            value={scaleY}
-            onChange={(v) => setScale('y', v)}
-            min={get('font.maskScaleY').min as number}
-            max={get('font.maskScaleY').max as number}
-            step={get('font.maskScaleY').step as number}
-            unit="x"
-            decimals={2}
-            defaultValue={1}
-          />
-        </div>
-      </Accordion>
+      {/* "Nâng cao" (Đảo ngược mask halftone, Tỉ lệ mask X/Y) removed from the panel on request. */}
     </div>
   );
 };

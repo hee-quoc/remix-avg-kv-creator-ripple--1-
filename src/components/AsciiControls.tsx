@@ -49,7 +49,7 @@ export const AsciiControls: React.FC<AsciiControlsProps> = ({ state, onUpdateSta
         </label>
         <input
           type="text"
-          value={state.grid.asciiCharset || '0 1 + - * / . : % $'}
+          value={state.grid.asciiCharset ?? '0 1 + - * / . : % $'}
           onChange={(e) =>
             onUpdateState((prev) => ({
               ...prev,

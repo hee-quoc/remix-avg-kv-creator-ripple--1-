@@ -114,7 +114,7 @@ export const StitchCraftControls: React.FC<StitchCraftControlsProps> = ({
               onClick={() =>
                 onUpdateState((prev) => ({
                   ...prev,
-                  grid: { ...prev.grid, stitchAngleMode: mode.id, dotShape: 'stitch' }
+                  grid: { ...prev.grid, stitchAngleMode: mode.id, dotShape: prev.grid.dotShape === 'woven' || prev.grid.dotShape === 'stitch' ? prev.grid.dotShape : 'stitch' }
                 }))
               }
               className={`p-2 rounded border text-left font-mono transition-colors ${

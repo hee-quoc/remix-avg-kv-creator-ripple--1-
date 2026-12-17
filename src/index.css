@@ -11,8 +11,11 @@
  * is a one-line change here, not a per-component rewrite, since every new component reads the font
  * through these two variables rather than hardcoding a family name.
  */
+html, body { font-family: var(--font-ui); }
+
 :root {
-  --font-ui: 'Space Grotesk', system-ui, sans-serif;
+  /* UI font: Neue Montreal when installed on the machine (commercial, not on Google Fonts), else Helvetica. */
+  --font-ui: 'Neue Montreal', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   --bg: #f4f5f6;

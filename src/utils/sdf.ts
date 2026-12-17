@@ -275,7 +275,7 @@ export function generateTextSDF(
     const fontSize = fontConfig.fontSize;
     const fontFamily = fontConfig.fontFamily || 'Space Grotesk, sans-serif';
     const fontWeight = fontConfig.fontWeight || 700;
-    ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", sans-serif`;
+    ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", "Helvetica Neue", Helvetica, Arial, sans-serif`;
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'middle';
     ctx.textAlign = fontConfig.textAlign;

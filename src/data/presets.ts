@@ -834,6 +834,8 @@ const LEGACY_KINETIC_PRESETS: Preset[] = [
     id: 'sine_mesh_net',
     name: '09. Sine Mesh Net',
     category: 'Sports',
+    // Hidden on request along with every other Mesh Net entry point.
+    hidden: true,
     description: '3D Net Vibration / Goal Impact — a wireframe sports net rippling with sine-wave motion from an impact point.',
     formulaDescription: 'A wireframe mesh grid displaced by the existing circular wave engine from the Ripple Origin, reading like a ball-impact ripple traveling through a net.',
     compositionMode: 'full_molecule',
@@ -3187,6 +3189,8 @@ export function applyPresetToState(presetOrId: Preset | string, currentState?: R
   const merged: RenderState = {
     ...base,
     activePresetId: preset.id,
+    // "Hiện màu nền" is a user/output choice, not a preset look — keep it across preset switches.
+    transparentBg: currentState?.transparentBg ?? false,
     compositionMode: preset.config.compositionMode || preset.compositionMode || 'full_molecule',
     activeVisualStyle: preset.config.activeVisualStyle || preset.defaultVisualStyle || 'dot_matrix',
     font: {

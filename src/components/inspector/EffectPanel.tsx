@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RenderState } from '../../types';
 import { CONTROL_REGISTRY } from '../../data/controlRegistry';
 import { RegistryControl } from '../RegistryControl';
+import { DEFAULT_TYPOGRAPHY_BOX_CONFIG, DEFAULT_SPEED_STRIPE_CONFIG } from '../../utils/particleRenderer';
 import { Segmented, Accordion, RangeSlider, Toggle } from '../ui';
 import { CustomSvgLayerControls } from '../CustomSvgLayerControls';
 import { AsciiControls } from '../AsciiControls';
@@ -12,7 +13,6 @@ import { TypographyRippleControls } from '../TypographyRippleControls';
 import { TypographyBoxControls } from '../TypographyBoxControls';
 import { SpeedStripeControls } from '../SpeedStripeControls';
 import { MultiColorDotControls } from '../MultiColorDotControls';
-import { Radial3DControls } from '../Radial3DControls';
 import { WaveVariationControls } from '../WaveVariationControls';
 import { FrequencyMappingControls } from '../FrequencyMappingControls';
 import { DynamicThicknessControls } from '../DynamicThicknessControls';
@@ -44,13 +44,36 @@ const DOT_SHAPES = [
   { id: 'tile', label: 'Xoáy tile' }
 ] as const;
 
+/**
+ * Hộp chữ and Vạch tốc độ build their own coarse layouts (75px word boxes / a 12×9 dash field) and
+ * keep an item only if its CENTER is inside the mask — over the thin logo arcs that left ~6 boxes.
+ * When the background is hidden (i.e. the shape must read as the logo) and the user hasn't tuned the
+ * material yet, seed a dense, small layout so the silhouette fills in. Existing configs are untouched.
+ */
+const withLogoFriendlyDefaults = (grid: RenderState['grid']): RenderState['grid'] => {
+  if (!grid.hideBackgroundDots) return grid;
+  if (grid.dotShape === 'typography_box' && !grid.typographyBox) {
+    return {
+      ...grid,
+      typographyBox: { ...DEFAULT_TYPOGRAPHY_BOX_CONFIG, fontSize: 9, boxHeight: 16, horizontalPadding: 6, marginX: 3, marginY: 3, cornerRadius: 8, cornerRadiusMax: 8, baseOpacity: 0.5, minOpacity: 0.35, opacityInfluence: 0.7 }
+    };
+  }
+  if (grid.dotShape === 'speed_stripe' && !grid.speedStripe) {
+    return {
+      ...grid,
+      speedStripe: { ...DEFAULT_SPEED_STRIPE_CONFIG, columnCount: 72, rowCount: 50, fieldWidth: 0.92, fieldHeight: 0.96, dashWidth: 20, dashHeight: 8, spacingX: 2, spacingY: 2, minOpacity: 0.55, opacityInfluence: 0.4 }
+    };
+  }
+  return grid;
+};
+
 const WAVE_PATTERNS = [
   { id: 'circular', label: 'Radar tròn' },
   { id: 'linear', label: 'Mặt phẳng' },
   { id: 'spiral', label: 'Xoáy ốc' },
   { id: 'interference', label: 'Giao thoa' },
-  { id: 'market_chart', label: 'Biểu đồ' },
-  { id: 'radial_3d', label: 'Radial 3D' }
+  { id: 'market_chart', label: 'Biểu đồ' }
+  // 'radial_3d' (Radial 3D) hidden on request — render code kept so old designs still draw.
 ] as const;
 
 type SubTab = 'shape' | 'wave' | 'audio';
@@ -102,7 +125,7 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => onUpdateState((prev) => ({ ...prev, grid: { ...prev.grid, dotShape: s.id } }))}
+                  onClick={() => onUpdateState((prev) => ({ ...prev, grid: withLogoFriendlyDefaults({ ...prev.grid, dotShape: s.id }) }))}
                   className="py-2 px-2 rounded-[var(--radius-input)] border text-center text-[11px] transition-colors"
                   style={{
                     borderColor: state.grid.dotShape === s.id ? 'var(--ink)' : 'var(--border)',
@@ -194,12 +217,6 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
               ))}
             </div>
           </div>
-
-          {state.wave.pattern === 'radial_3d' && (
-            <div className="kv-legacy-embed">
-              <Radial3DControls state={state} onUpdateState={onUpdateState} />
-            </div>
-          )}
 
           <div className="kv-ctl">
             <label className="kv-ctl-label">Dạng sóng</label>

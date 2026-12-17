@@ -296,8 +296,9 @@ const svgImageCache = new Map<string, HTMLImageElement>();
 
 export function getOrCacheSvgImage(
   layer: CustomSvgLayer,
-  color: string
-): HTMLImageElement | null {
+  color: string,
+  exactOnly = false
+): (CanvasImageSource & { width: number; height: number }) | null {
   const targetColor =
     layer.recolorMode === 'custom'
       ? layer.customColor || '#00F0FF'
@@ -315,17 +316,234 @@ export function getOrCacheSvgImage(
   // Rendering-style-specific effects (rotation, extrusion, etc.) are intentionally NOT part of this
   // key: they're applied at draw time from particle transforms, never baked into the rasterized
   // bitmap, so varying visual style never needs a different cached image for the same SVG+color.
-  const cacheKey = `${layer.id}_${layer.svgXml.length}_${layer.recolorMode}_${targetColor || 'orig'}`;
+  // Perf: the wave gradient LUT (256 steps) and audio color shift fed every distinct color straight
+  // into this key, so each new color cost an XML parse + Image decode (dots drew as plain ellipses
+  // until it finished) and the cache grew without bound. Colors are quantized to 16 levels per
+  // channel (a 2-color gradient then needs ≤16 images), the cache is LRU-capped, and while a new
+  // color decodes the last ready image of the same layer is shown instead of an ellipse.
+  let quantized: string | null = null;
+  if (targetColor) {
+    quantized = quantizedColorMemo.get(targetColor) ?? null;
+    if (quantized === null) {
+      quantized = quantizeHexColor(targetColor);
+      if (quantizedColorMemo.size > 4096) quantizedColorMemo.clear();
+      quantizedColorMemo.set(targetColor, quantized);
+    }
+  }
+  const layerKey = `${layer.id}_${layer.svgXml.length}_${layer.recolorMode}`;
+  const cacheKey = `${layerKey}_${quantized || 'orig'}`;
 
   let img = svgImageCache.get(cacheKey);
   if (!img) {
     img = new Image();
-    const processedXml = recolorSvgXml(layer.svgXml, targetColor, layer.recolorMode);
+    const processedXml = recolorSvgXml(layer.svgXml, quantized, layer.recolorMode);
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(processedXml);
     svgImageCache.set(cacheKey, img);
+    if (svgImageCache.size > SVG_IMAGE_CACHE_MAX) {
+      const oldest = svgImageCache.keys().next().value;
+      if (oldest !== undefined) svgImageCache.delete(oldest);
+    }
   }
 
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  if (img.complete && img.naturalWidth > 0) {
+    const raster = rasterizeSvgImage(cacheKey, img);
+    lastReadySvgImageByLayer.set(layerKey, raster);
+    return raster;
+  }
+  return exactOnly ? null : lastReadySvgImageByLayer.get(layerKey) || null;
+}
+
+function quantizeColorMemo(color: string): string {
+  let q = quantizedColorMemo.get(color);
+  if (q === undefined) {
+    q = quantizeHexColor(color);
+    if (quantizedColorMemo.size > 4096) quantizedColorMemo.clear();
+    quantizedColorMemo.set(color, q);
+  }
+  return q;
+}
+
+/**
+ * Pre-composited stack of several custom SVG layers (the "STACK ALL LAYERS" distribution), drawn at a
+ * fixed unit size (STACK_UNIT px = one particle diameter) with each layer's own scale, rotation,
+ * opacity and recolor baked in, so the hot loop draws one bitmap per particle instead of one per
+ * layer. Returns null until every layer's raster is ready (caller then draws layers individually).
+ */
+const STACK_UNIT = 96;
+const stackCompositeCache = new Map<string, HTMLCanvasElement>();
+function getStackedSvgComposite(layers: CustomSvgLayer[], idxs: number[], rawFillColor: string): HTMLCanvasElement | null {
+  // Same 16-level quantization as the per-layer images, so a 256-step gradient needs ~16 composites
+  // (not one per raw color, which overflowed the LRU and rebuilt composites every frame).
+  const fillColor = quantizeColorMemo(rawFillColor);
+  let key = fillColor;
+  for (let i = 0; i < idxs.length; i++) {
+    const l = layers[idxs[i]];
+    if (!l || l.enabled === false) continue;
+    key += `|${l.id}_${l.svgXml.length}_${l.recolorMode}_${l.customColor || ''}_${l.scaleX ?? l.scale ?? 1}_${l.scaleY ?? l.scale ?? 1}_${l.rotationOffset || 0}_${l.opacity ?? 1}`;
+  }
+  const hit = stackCompositeCache.get(key);
+  if (hit) return hit;
+
+  let maxScale = 1;
+  const parts: { layer: CustomSvgLayer; img: CanvasImageSource & { width: number; height: number } }[] = [];
+  for (let i = 0; i < idxs.length; i++) {
+    const l = layers[idxs[i]];
+    if (!l || l.enabled === false) continue;
+    const color = l.recolorMode === 'custom' ? l.customColor || '#00F0FF' : fillColor;
+    // exactOnly: never bake the "last ready, other color" stand-in into a cached composite.
+    const img = getOrCacheSvgImage(l, color, true);
+    if (!img) return null;
+    parts.push({ layer: l, img });
+    maxScale = Math.max(maxScale, l.scaleX ?? l.scale ?? 1, l.scaleY ?? l.scale ?? 1);
+  }
+  // Square canvas big enough for the largest layer at any rotation (diagonal).
+  const size = Math.ceil(STACK_UNIT * maxScale * Math.SQRT2);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const cctx = canvas.getContext('2d')!;
+  for (const { layer, img } of parts) {
+    const sizeX = STACK_UNIT * (layer.scaleX ?? layer.scale ?? 1);
+    const sizeY = STACK_UNIT * (layer.scaleY ?? layer.scale ?? 1);
+    let drawW = sizeX;
+    let drawH = sizeY;
+    if (img.width > 0 && img.height > 0) {
+      const aspect = img.width / img.height;
+      if (aspect > 1) drawH = sizeY / aspect;
+      else if (aspect < 1) drawW = sizeX * aspect;
+    }
+    cctx.setTransform(1, 0, 0, 1, size / 2, size / 2);
+    if (layer.rotationOffset) cctx.rotate((layer.rotationOffset * Math.PI) / 180);
+    cctx.globalAlpha = layer.opacity ?? 1.0;
+    cctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  }
+  stackCompositeCache.set(key, canvas);
+  if (stackCompositeCache.size > SVG_IMAGE_CACHE_MAX) {
+    const oldest = stackCompositeCache.keys().next().value;
+    if (oldest !== undefined) stackCompositeCache.delete(oldest);
+  }
+  return canvas;
+}
+
+const SVG_IMAGE_CACHE_MAX = 96;
+const quantizedColorMemo = new Map<string, string>();
+const lastReadySvgImageByLayer = new Map<string, CanvasImageSource & { width: number; height: number }>();
+
+/**
+ * Perf (the big one): drawImage() with an SVG <img> re-rasterizes the VECTOR every call, so a field
+ * of 20k dots × 3 stacked layers cost ~470ms/frame (≈2 fps). Each decoded SVG is rasterized ONCE to
+ * a small bitmap (longest side SVG_RASTER_SIZE px — particles are drawn far smaller than that, so it
+ * stays crisp) and every particle draws that bitmap instead. Cached per image key, LRU-bounded with
+ * the image cache above.
+ */
+const SVG_RASTER_SIZE = 128;
+type SvgRaster = { canvas: HTMLCanvasElement; bitmap: ImageBitmap | null; width: number; height: number };
+const svgRasterCache = new Map<string, SvgRaster>();
+function rasterizeSvgImage(key: string, img: HTMLImageElement): CanvasImageSource & { width: number; height: number } {
+  let r = svgRasterCache.get(key);
+  if (!r) {
+    const aspect = img.naturalWidth / img.naturalHeight || 1;
+    const w = aspect >= 1 ? SVG_RASTER_SIZE : Math.max(1, Math.round(SVG_RASTER_SIZE * aspect));
+    const h = aspect >= 1 ? Math.max(1, Math.round(SVG_RASTER_SIZE / aspect)) : SVG_RASTER_SIZE;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
+    const entry: SvgRaster = { canvas, bitmap: null, width: w, height: h };
+    r = entry;
+    // ImageBitmap is the cheapest drawImage source on both GPU and software canvases; until it
+    // resolves (a frame or two) the canvas copy is used.
+    if (typeof createImageBitmap === 'function') {
+      createImageBitmap(canvas).then((bmp) => {
+        entry.bitmap = bmp;
+      }, () => undefined);
+    }
+    svgRasterCache.set(key, entry);
+    if (svgRasterCache.size > SVG_IMAGE_CACHE_MAX) {
+      const oldestKey = svgRasterCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        svgRasterCache.get(oldestKey)?.bitmap?.close();
+        svgRasterCache.delete(oldestKey);
+      }
+    }
+  }
+  return (r.bitmap || r.canvas) as CanvasImageSource & { width: number; height: number };
+}
+
+/** Rounds each RGB channel to 16 levels so near-identical gradient colors share one cached image. */
+function quantizeHexColor(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const q = (c: number) => Math.min(255, Math.round(c / 17) * 17);
+  const r = q((n >> 16) & 255), g = q((n >> 8) & 255), b = q(n & 255);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+
+/**
+ * SVG export: one <symbol> per (layer, color) in <defs>, reused by <use> for every particle — the old
+ * code re-ran recolor (parse + serialize) and a second DOMParser per particle per layer, freezing the
+ * export for seconds and duplicating the logo markup thousands of times. The symbol's viewBox is the
+ * square around the artwork's center (side = max dimension) with preserveAspectRatio="none", which
+ * reproduces the previous scale(size/maxDim) + center-translate math exactly when drawn into a
+ * sizeX × sizeY box centered on the particle. Returns null when the SVG has no usable viewBox, so the
+ * caller keeps its original fallback path.
+ */
+const svgExportSymbolCache = new WeakMap<SVGDefsElement, Map<string, string | null>>();
+let svgExportSymbolSeq = 0;
+function getSvgExportSymbolId(defs: SVGDefsElement, svgDoc: Document, layer: CustomSvgLayer, targetColor: string | null): string | null {
+  let perDefs = svgExportSymbolCache.get(defs);
+  if (!perDefs) {
+    perDefs = new Map();
+    svgExportSymbolCache.set(defs, perDefs);
+  }
+  const key = `${layer.id}_${layer.svgXml.length}_${layer.recolorMode}_${targetColor || 'orig'}`;
+  if (perDefs.has(key)) return perDefs.get(key)!;
+
+  let id: string | null = null;
+  try {
+    const processedXml = recolorSvgXml(layer.svgXml, targetColor, layer.recolorMode);
+    const parsed = new DOMParser().parseFromString(processedXml, 'image/svg+xml');
+    const svgEl = parsed.querySelector('svg');
+    const parts = svgEl?.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    if (svgEl && parts && parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+      const maxDim = Math.max(parts[2], parts[3]);
+      const cx = parts[0] + parts[2] / 2;
+      const cy = parts[1] + parts[3] / 2;
+      id = `svgsym_${++svgExportSymbolSeq}`;
+      const symbol = svgDoc.createElementNS(SVG_NS, 'symbol');
+      symbol.setAttribute('id', id);
+      symbol.setAttribute('viewBox', `${(cx - maxDim / 2).toFixed(3)} ${(cy - maxDim / 2).toFixed(3)} ${maxDim.toFixed(3)} ${maxDim.toFixed(3)}`);
+      symbol.setAttribute('preserveAspectRatio', 'none');
+      symbol.setAttribute('overflow', 'visible');
+      for (const attr of ['fill', 'stroke', 'stroke-width']) {
+        const v = svgEl.getAttribute(attr);
+        if (v) symbol.setAttribute(attr, v);
+      }
+      for (const child of Array.from(svgEl.childNodes)) {
+        if (child.nodeType === Node.ELEMENT_NODE) symbol.appendChild(svgDoc.importNode(child, true));
+      }
+      defs.appendChild(symbol);
+    }
+  } catch (e) {
+    console.warn('SVG symbol build failed for export:', e);
+  }
+  perDefs.set(key, id);
+  return id;
+}
+
+/** A <use> of a cached symbol, sized sizeX × sizeY and centered on the origin of `transform`. */
+function makeSvgSymbolUse(svgDoc: Document, symbolId: string, sizeX: number, sizeY: number, transform: string, opacity: number): SVGElement {
+  const use = svgDoc.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#${symbolId}`);
+  use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${symbolId}`);
+  use.setAttribute('x', (-sizeX / 2).toFixed(2));
+  use.setAttribute('y', (-sizeY / 2).toFixed(2));
+  use.setAttribute('width', sizeX.toFixed(2));
+  use.setAttribute('height', sizeY.toFixed(2));
+  use.setAttribute('transform', transform);
+  use.setAttribute('opacity', opacity.toFixed(2));
+  return use as unknown as SVGElement;
 }
 
 const editorialSvgImageCache = new Map<string, HTMLImageElement>();
@@ -776,6 +994,10 @@ export function computeOriginalStitchParticles(
     ];
   }
   const distributionMode: CustomSvgDistribution = grid.customSvgDistribution || 'cycle';
+  // Same wave-intensity gradient the standard grid uses, so Stable mode visibly ripples (it used to
+  // only move stitches in Flow mode — in Stable every stitch was one fixed size/opacity/color).
+  const gradientLUT =
+    style.enableColorGradient && !style.uniformColorBrightness ? getGradientLUT(dotColor, style.gradientColor || dotColor) : null;
 
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
@@ -802,6 +1024,10 @@ export function computeOriginalStitchParticles(
     }
 
     let fillColor = dotColor;
+    if (!usePalette && gradientLUT && activeCustomLayers.length === 0) {
+      const lutIdx = (sharedWaveRes.value * 255) | 0;
+      fillColor = gradientLUT[lutIdx < 0 ? 0 : lutIdx > 255 ? 255 : lutIdx];
+    }
     if (usePalette) {
       if (dist === 'random') {
         const h = Math.abs((i * 2654435761 + seed) | 0);
@@ -849,16 +1075,20 @@ export function computeOriginalStitchParticles(
     const svgSafeFillColor =
       assignedLayerIndices && usePalette && dist === 'gradient_based' ? pal[(p.colIdx + p.rowIdx) % pal.length] : fillColor;
 
+    // Ripple in Stable mode too: size swells with the wave (bounded so the packed stitches don't
+    // merge into a blob) and opacity follows intensity, matching the standard grid's 0.35 + v*0.65.
+    const v = Math.max(0, Math.min(1, sharedWaveRes.value));
+    const stitchScale = 0.7 + 0.45 * v * Math.min(1.5, wave.waveAmplitude);
     particles.push({
       x,
       y,
-      radius: p.ellipseH / 2,
+      radius: (p.ellipseH * stitchScale) / 2,
       fillColor: svgSafeFillColor,
-      opacity: style.uniformColorBrightness ? 1.0 : 200 / 255,
+      opacity: style.uniformColorBrightness ? 1.0 : 0.35 + v * 0.65,
       shape: 'original_stitch',
       angleDeg: p.angleDeg,
-      width: p.ellipseW,
-      height: p.ellipseH,
+      width: p.ellipseW * stitchScale,
+      height: p.ellipseH * stitchScale,
       customLayers: assignedLayerIndices ? activeCustomLayers : undefined,
       assignedLayerIndices
     });
@@ -2617,6 +2847,86 @@ export function renderParticlesToCanvas(ctx: CanvasRenderingContext2D, particles
   const firstParticle = particles[0];
   const shape = firstParticle.shape;
 
+  // Fast path for custom SVG dot layers — the heaviest combination in the app (20k dots × 3 stacked
+  // layers was ~470ms/frame). Instead of save/translate/rotate/restore per layer per particle, the
+  // full matrix (current base transform × translate × rotate) is composed by hand and applied with a
+  // single setTransform; globalAlpha only changes when the value does. Draws exactly what the
+  // per-particle path below draws (same size/aspect/fallback-ellipse rules).
+  if (shape === 'custom_svg' && firstParticle.customLayers && firstParticle.assignedLayerIndices) {
+    const base = ctx.getTransform();
+    const { a, b, c, d, e, f } = base;
+    let lastAlpha = -1;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const layers = p.customLayers;
+      const idxs = p.assignedLayerIndices;
+      if (!layers || !idxs) {
+        ctx.setTransform(base);
+        renderParticleToCanvas(ctx, p);
+        lastAlpha = -1;
+        continue;
+      }
+      const tx = a * p.x + c * p.y + e;
+      const ty = b * p.x + d * p.y + f;
+      // Stacked layers share one center → draw ONE pre-composited bitmap instead of N drawImage calls.
+      if (idxs.length > 1) {
+        const stack = getStackedSvgComposite(layers, idxs, p.fillColor);
+        if (stack) {
+          if (p.opacity !== lastAlpha) {
+            ctx.globalAlpha = p.opacity;
+            lastAlpha = p.opacity;
+          }
+          ctx.setTransform(a, b, c, d, tx, ty);
+          const k = (p.radius * 2) / STACK_UNIT;
+          const half = (stack.width * k) / 2;
+          ctx.drawImage(stack, -half, -half, half * 2, half * 2);
+          continue;
+        }
+      }
+      for (let k = 0; k < idxs.length; k++) {
+        const layer = layers[idxs[k]];
+        if (!layer || layer.enabled === false) continue;
+        const scaleX = layer.scaleX ?? layer.scale ?? 1.0;
+        const scaleY = layer.scaleY ?? layer.scale ?? 1.0;
+        const sizeX = p.radius * 2 * scaleX;
+        const sizeY = p.radius * 2 * scaleY;
+        const alpha = p.opacity * (layer.opacity ?? 1.0);
+        if (alpha !== lastAlpha) {
+          ctx.globalAlpha = alpha;
+          lastAlpha = alpha;
+        }
+        if (layer.rotationOffset) {
+          const r = (layer.rotationOffset * Math.PI) / 180;
+          const cos = Math.cos(r);
+          const sin = Math.sin(r);
+          ctx.setTransform(a * cos + c * sin, b * cos + d * sin, -a * sin + c * cos, -b * sin + d * cos, tx, ty);
+        } else {
+          ctx.setTransform(a, b, c, d, tx, ty);
+        }
+        const layerColor = layer.recolorMode === 'custom' ? layer.customColor || '#00F0FF' : p.fillColor;
+        const img = getOrCacheSvgImage(layer, layerColor);
+        if (img) {
+          let drawW = sizeX;
+          let drawH = sizeY;
+          if (img.width > 0 && img.height > 0) {
+            const aspect = img.width / img.height;
+            if (aspect > 1) drawH = sizeY / aspect;
+            else if (aspect < 1) drawW = sizeX * aspect;
+          }
+          ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        } else {
+          ctx.fillStyle = layerColor;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.radius * scaleX, p.radius * scaleY, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.setTransform(base);
+    ctx.globalAlpha = 1;
+    return;
+  }
+
   // Optimized fast-path for standard circles (eliminates 30,000 save/restore context pushes)
   if (shape === 'circle') {
     let lastColor = '';
@@ -2934,8 +3244,8 @@ export function renderParticleToCanvas(ctx: CanvasRenderingContext2D, particle: 
         if (img) {
           let drawW = w;
           let drawH = h;
-          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-            const aspect = img.naturalWidth / img.naturalHeight;
+          if (img.width > 0 && img.height > 0) {
+            const aspect = img.width / img.height;
             if (aspect > 1) drawH = w / aspect;
             else if (aspect < 1) drawW = h * aspect;
           }
@@ -3061,8 +3371,8 @@ export function renderParticleToCanvas(ctx: CanvasRenderingContext2D, particle: 
       if (img) {
         let drawW = sizeX;
         let drawH = sizeY;
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-          const aspect = img.naturalWidth / img.naturalHeight;
+        if (img.width > 0 && img.height > 0) {
+          const aspect = img.width / img.height;
           if (aspect > 1) {
             drawW = sizeX;
             drawH = sizeY / aspect;
@@ -3293,9 +3603,16 @@ export function renderParticleToSVG(
 
         const layerColor = layer.recolorMode === 'custom' ? layer.customColor || '#00F0FF' : fillColor;
         const targetColor = layer.recolorMode === 'original' ? null : layerColor;
-        const processedXml = recolorSvgXml(layer.svgXml, targetColor, layer.recolorMode);
         const layerOpacity = opacity * (layer.opacity ?? 1.0);
         const layerRot = layer.rotationOffset ?? 0;
+        const symId = getSvgExportSymbolId(defs, svgDoc, layer, targetColor);
+        if (symId) {
+          svgGroup.appendChild(
+            makeSvgSymbolUse(svgDoc, symId, w, h, `translate(${x.toFixed(2)}, ${y.toFixed(2)}) rotate(${(angleDeg + layerRot).toFixed(1)})`, layerOpacity)
+          );
+          continue;
+        }
+        const processedXml = recolorSvgXml(layer.svgXml, targetColor, layer.recolorMode);
 
         const layerG = svgDoc.createElementNS(SVG_NS, 'g');
         layerG.setAttribute('opacity', layerOpacity.toFixed(2));
@@ -3434,7 +3751,6 @@ export function renderParticleToSVG(
           : fillColor;
 
       const targetColor = layer.recolorMode === 'original' ? null : layerColor;
-      const processedXml = recolorSvgXml(layer.svgXml, targetColor, layer.recolorMode);
 
       const scaleX = layer.scaleX ?? layer.scale ?? 1.0;
       const scaleY = layer.scaleY ?? layer.scale ?? 1.0;
@@ -3442,6 +3758,14 @@ export function renderParticleToSVG(
       const sizeY = radius * 2 * scaleY;
       const layerOpacity = opacity * (layer.opacity ?? 1.0);
       const rot = layer.rotationOffset ?? 0;
+      const symId = getSvgExportSymbolId(defs, svgDoc, layer, targetColor);
+      if (symId) {
+        svgGroup.appendChild(
+          makeSvgSymbolUse(svgDoc, symId, sizeX, sizeY, `translate(${x.toFixed(2)}, ${y.toFixed(2)}) rotate(${rot.toFixed(1)})`, layerOpacity)
+        );
+        continue;
+      }
+      const processedXml = recolorSvgXml(layer.svgXml, targetColor, layer.recolorMode);
 
       const layerG = svgDoc.createElementNS(SVG_NS, 'g');
       layerG.setAttribute('opacity', layerOpacity.toFixed(2));

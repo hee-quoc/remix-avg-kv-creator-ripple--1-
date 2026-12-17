@@ -69,7 +69,14 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
 
   // Latest state ref to decouple animation loop from React component re-renders
   const stateRef = useRef<RenderState>(state);
-  stateRef.current = state;
+  // "Tâm sóng theo con trỏ": the live cursor position lives only here (render loop reads stateRef),
+  // never in React state — committing it every frame re-rendered the whole app on mere hover, wiped
+  // the redo stack and flooded Lịch sử with "Wave" entries.
+  const mouseOriginRef = useRef<{ x: number; y: number } | null>(null);
+  stateRef.current =
+    state.wave.followMouse && mouseOriginRef.current
+      ? { ...state, wave: { ...state.wave, originX: mouseOriginRef.current.x, originY: mouseOriginRef.current.y } }
+      : state;
 
   // Local animation clock held in ref so React state is not updated 60x/sec
   const timeRef = useRef<number>(state.time);
@@ -582,7 +589,9 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
 
     if (state.wave.pattern === 'interference' && dist2 < dist1 && dist2 < 0.15) {
       setDraggingEmitter('secondary');
-    } else {
+    } else if (dist1 < 0.08) {
+      // Only grab the handle when the press lands on/near it — a click elsewhere on the canvas used
+      // to teleport the wave origin there.
       setDraggingEmitter('primary');
       onUpdateState((prev) => ({
         ...prev,
@@ -609,9 +618,9 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
     const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
 
     if (state.wave.followMouse) {
-      stateRef.current.wave.originX = x;
-      stateRef.current.wave.originY = y;
-      pendingEmitterPosRef.current = { type: 'mouse', x, y };
+      mouseOriginRef.current = { x, y };
+      stateRef.current = { ...stateRef.current, wave: { ...stateRef.current.wave, originX: x, originY: y } };
+      return;
     } else if (draggingEmitter === 'primary') {
       stateRef.current.wave.originX = x;
       stateRef.current.wave.originY = y;

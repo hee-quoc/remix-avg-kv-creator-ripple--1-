@@ -56,6 +56,11 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
       setImportError('File/nội dung này không phải một object JSON hợp lệ.');
       return;
     }
+    const KNOWN = ['font', 'grid', 'wave', 'style', 'kvLayout', 'audio', 'compositionMode', 'activeVisualStyle', 'showEffectText', 'transparentBg'];
+    if (!KNOWN.some((k) => k in parsed)) {
+      setImportError('Không có trường nào khớp với cấu hình Kinetic (font / grid / wave / style…).');
+      return;
+    }
     onUpdateState?.((prev) => ({
       ...prev,
       ...(parsed.font ? { font: { ...prev.font, ...(parsed.font as object) } } : {}),
@@ -67,6 +72,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
       ...(parsed.compositionMode !== undefined ? { compositionMode: parsed.compositionMode as RenderState['compositionMode'] } : {}),
       ...(parsed.activeVisualStyle !== undefined ? { activeVisualStyle: parsed.activeVisualStyle as RenderState['activeVisualStyle'] } : {}),
       ...(parsed.showEffectText !== undefined ? { showEffectText: parsed.showEffectText as boolean } : {}),
+      ...(parsed.transparentBg !== undefined ? { transparentBg: !!parsed.transparentBg } : {}),
       activePresetId: (parsed.activePresetId as string | undefined) ?? undefined
     }));
     setImportError(null);

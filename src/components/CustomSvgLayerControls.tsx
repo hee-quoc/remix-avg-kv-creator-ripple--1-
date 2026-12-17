@@ -77,7 +77,7 @@ export const CustomSvgLayerControls: React.FC<CustomSvgLayerControlsProps> = ({ 
               onClick={() =>
                 onUpdateState((prev) => ({
                   ...prev,
-                  grid: { ...prev.grid, dotShape: 'custom_svg', customSvgDistribution: dist.id }
+                  grid: { ...prev.grid, customSvgDistribution: dist.id }
                 }))
               }
               className={`py-1.5 px-2 rounded border text-center text-[9px] font-bold uppercase transition-all ${
@@ -105,7 +105,7 @@ export const CustomSvgLayerControls: React.FC<CustomSvgLayerControlsProps> = ({ 
           const updateLayers = (newLayers: CustomSvgLayer[]) => {
             onUpdateState((prev) => ({
               ...prev,
-              grid: { ...prev.grid, dotShape: 'custom_svg', customSvgLayers: newLayers }
+              grid: { ...prev.grid, customSvgLayers: newLayers }
             }));
           };
 
