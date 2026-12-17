@@ -16,6 +16,9 @@ interface PresetStripProps {
   onSelectPreset: (presetId: string) => void;
   onSelectFlipDiscPreset?: (presetId: string) => void;
   onSelectTypographyTilesPreset?: (presetId: string) => void;
+  /** 'strip' = horizontal row under the canvas (narrow screens); 'sidebar' = 2-column grid at the
+   *  top of the left column (wide screens), like a "Looks" panel. */
+  variant?: 'strip' | 'sidebar';
 }
 
 interface StripCard {
@@ -59,10 +62,33 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
   state,
   onSelectPreset,
   onSelectFlipDiscPreset,
-  onSelectTypographyTilesPreset
+  onSelectTypographyTilesPreset,
+  variant = 'strip'
 }) => {
+  const isSidebar = variant === 'sidebar';
+  const openKey = isSidebar ? 'kv.presets.sidebar.open' : 'kv.presets.open';
   const [filter, setFilter] = useState<Filter>('pinned');
   const [expanded, setExpanded] = useState(false);
+  // The whole strip starts collapsed (just a header row) so the canvas gets the height; opening is
+  // remembered across reloads.
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(openKey);
+      // Sidebar takes no canvas space, so it starts open; the bottom strip starts collapsed.
+      return raw === null ? isSidebar : raw === '1';
+    } catch {
+      return isSidebar;
+    }
+  });
+  const toggleOpen = () =>
+    setOpen((v) => {
+      try {
+        localStorage.setItem(openKey, v ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !v;
+    });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [brokenThumbs, setBrokenThumbs] = useState<Set<string>>(() => new Set());
 
@@ -133,16 +159,18 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
     return otherCards.filter((c) => c.category === f).length;
   };
 
+  const listClass = isSidebar ? 'grid grid-cols-2 gap-2' : 'flex gap-2.5 overflow-x-auto pb-1';
+
   const renderCard = (card: StripCard) => (
     <button
       key={card.id}
       type="button"
       onClick={card.onClick}
-      className="relative w-[150px] shrink-0 rounded-[14px] bg-[var(--surface)] border text-left overflow-hidden transition-colors"
+      className={`relative ${isSidebar ? 'w-full min-w-0' : 'w-[150px] shrink-0'} rounded-[14px] bg-[var(--surface)] border text-left overflow-hidden transition-colors`}
       style={{ borderColor: card.isActive ? 'var(--ink)' : 'var(--border)', borderWidth: card.isActive ? 2 : 1 }}
     >
       <div
-        className="h-[84px] flex items-center justify-center gap-1.5 overflow-hidden"
+        className={`${isSidebar ? 'h-[64px]' : 'h-[84px]'} flex items-center justify-center gap-1.5 overflow-hidden`}
         style={{ background: card.swatch[1] || '#0b1020' }}
       >
         {brokenThumbs.has(card.id) ? (
@@ -173,25 +201,47 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
       >
         {copiedId === card.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
       </span>
-      <div className="px-2.5 py-2 flex flex-col gap-0.5">
-        <span className="text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
+      <div className={`${isSidebar ? 'px-2 py-1.5' : 'px-2.5 py-2'} flex flex-col gap-0.5`}>
+        <span className={`${isSidebar ? 'text-[11.5px]' : 'text-[13px]'} font-semibold truncate`} style={{ color: 'var(--ink)' }}>
           {card.name}
         </span>
-        <span className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
-          {card.featured ? 'Logo SVG' : card.category}
-        </span>
+        {!isSidebar && (
+          <span className="text-[11.5px]" style={{ color: 'var(--muted)' }}>
+            {card.featured ? 'Logo SVG' : card.category}
+          </span>
+        )}
       </div>
     </button>
   );
 
   return (
     <div
-      className="kv-compact bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-3.5 flex flex-col gap-3"
+      className={
+        isSidebar
+          ? `flex flex-col gap-3 ${open ? 'p-4 pb-2' : 'px-4 py-3'}`
+          : `kv-compact bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] flex flex-col gap-3 ${open ? 'p-3.5' : 'px-3.5 py-2'}`
+      }
       style={{ fontFamily: 'var(--font-ui)' }}
     >
-      <strong className="text-sm">Presets</strong>
+      <button
+        type="button"
+        onClick={toggleOpen}
+        aria-expanded={open}
+        className="flex items-center gap-2 text-left"
+      >
+        <ChevronDown className="w-4 h-4 transition-transform" style={{ transform: open ? undefined : 'rotate(-90deg)', color: 'var(--muted)' }} />
+        <strong className="text-sm">Presets</strong>
+        {!open && (
+          <span className="text-xs" style={{ color: 'var(--muted)' }}>
+            {featuredCards.length + otherCards.length} mẫu · bấm để mở
+          </span>
+        )}
+      </button>
 
-      <div className="flex gap-2.5 overflow-x-auto pb-1">{featuredCards.map(renderCard)}</div>
+      {open && (
+      <>
+
+      <div className={listClass}>{featuredCards.map(renderCard)}</div>
 
       <button
         type="button"
@@ -218,13 +268,15 @@ export const PresetStrip: React.FC<PresetStripProps> = ({
             })}
           </div>
 
-          <div className="flex gap-2.5 overflow-x-auto pb-1">
+          <div className={listClass}>
             {visible.length === 0 && (
               <p className="text-xs text-[var(--muted)] py-4">Chưa có preset nào trong nhóm này.</p>
             )}
             {visible.map(renderCard)}
           </div>
         </>
+      )}
+      </>
       )}
     </div>
   );

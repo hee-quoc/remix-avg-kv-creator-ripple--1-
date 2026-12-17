@@ -301,6 +301,15 @@ export default function App() {
                 style={{ fontFamily: 'var(--font-ui)' }}
                 aria-label={isFlipDisc ? 'Hình dạng' : 'Text'}
               >
+                {/* Presets live at the top of the left column on wide screens ("Looks"), both engines. */}
+                <PresetStrip
+                  variant="sidebar"
+                  state={state}
+                  onSelectPreset={handleSelectPreset}
+                  onSelectFlipDiscPreset={handleSelectFlipDiscPreset}
+                  onSelectTypographyTilesPreset={handleSelectTypographyTilesPreset}
+                />
+                <div className="mx-4 border-t border-[var(--border)]" />
                 {isFlipDisc ? (
                   <FlipDiscShapePanel config={flipDiscConfig} onUpdateConfig={handleUpdateFlipDiscConfig} />
                 ) : (
@@ -344,12 +353,15 @@ export default function App() {
               <KineticCanvas state={state} onUpdateState={handleUpdateState} onFpsUpdate={handleFpsUpdate} />
             )}
           </div>
-          <PresetStrip
-            state={state}
-            onSelectPreset={handleSelectPreset}
-            onSelectFlipDiscPreset={handleSelectFlipDiscPreset}
-            onSelectTypographyTilesPreset={handleSelectTypographyTilesPreset}
-          />
+          {/* Bottom strip only when the left column (which now hosts the presets) isn't showing. */}
+          {!(isWide && isTextPanelOpen) && (
+            <PresetStrip
+              state={state}
+              onSelectPreset={handleSelectPreset}
+              onSelectFlipDiscPreset={handleSelectFlipDiscPreset}
+              onSelectTypographyTilesPreset={handleSelectTypographyTilesPreset}
+            />
+          )}
         </div>
 
         {!isControlsOpen && isLg && (
