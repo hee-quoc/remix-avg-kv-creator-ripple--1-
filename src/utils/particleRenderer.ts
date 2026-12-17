@@ -890,11 +890,18 @@ function getCachedOriginalStitchPoints(width: number, height: number): CachedOri
   const ellipseW = stitchLength / 2.5;
   const ellipseH = stitchLength;
 
+  // The source sketch was square (x span = height). On a 16:9 canvas that left the outer ~430px on
+  // each side empty, cutting wide logos/rings off at both edges — so keep the source column SPACING but
+  // add columns until the field spans the full width (120 cols on a square canvas, ~213 at 1920×1080).
+  const colSpacing = (2 * (height / 2.05)) / (ORIGINAL_STITCH_COLS - 1);
+  const cols = Math.max(ORIGINAL_STITCH_COLS, Math.floor((2 * (width / 2.05)) / colSpacing) + 1);
+  const xStart = -((cols - 1) / 2) * colSpacing;
+
   const points: CachedOriginalStitchPoint[] = [];
   for (let row = 0; row < ORIGINAL_STITCH_ROWS; row++) {
     const y = mapRange(row, 0, ORIGINAL_STITCH_ROWS - 1, -height / 2.05, height / 2.1);
-    for (let col = 0; col < ORIGINAL_STITCH_COLS; col++) {
-      const x = mapRange(col, 0, ORIGINAL_STITCH_COLS - 1, -height / 2.05, height / 2.05);
+    for (let col = 0; col < cols; col++) {
+      const x = xStart + col * colSpacing;
       // angle = -PI/8 + (col % 2) * PI/4 — alternating stitch orientation, exactly as authored.
       const angleRad = -Math.PI / 8 + (col % 2) * (Math.PI / 4);
       points.push({
@@ -2473,10 +2480,15 @@ export function computeParticles(
       // characters barely pulsed next to the other shapes.) baseFontSize = glyph size at maxRadius.
       // Range is compressed (half fixed, half ripple) so background glyphs stay readable instead of
       // shrinking to ~4px dust next to wave-crest glyphs.
+      // Glyph strokes are much thinner than filled dots, so at the same nominal size ASCII lit less
+      // than half the pixels of the other shapes and the ripple band was barely visible. Glyphs are
+      // now at least ~2.6× the dot radius (a glyph cell ≈ a dot's footprint) and swing harder with
+      // the wave (0.45 → 1.15), so crests read as clearly as with Tròn đặc / Gợn sóng.
       const sizeRatio = finalRadius / Math.max(0.1, grid.maxRadius);
-      asciiSize = grid.asciiVariableSize
-        ? Math.max(6, Math.round(baseFontSize * (0.5 + 0.5 * sizeRatio)))
-        : baseFontSize;
+      const glyphBase = Math.max(baseFontSize, grid.maxRadius * 2.6);
+      asciiSize = grid.asciiVariableSize === false
+        ? baseFontSize
+        : Math.max(7, Math.round(glyphBase * (0.45 + 0.7 * sizeRatio)));
     }
 
     // Data Constellation telemetry label for prominent nodes

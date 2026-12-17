@@ -79,8 +79,6 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({ state, onUpdat
         <RegistryControl control={get('style.uniformColorBrightness')} state={state} onUpdate={onUpdateState} />
         <RegistryControl control={get('style.enableColorGradient')} state={state} onUpdate={onUpdateState} />
         <RegistryControl control={get('style.gradientColor')} state={state} onUpdate={onUpdateState} />
-        <RegistryControl control={get('style.showRadarGrid')} state={state} onUpdate={onUpdateState} />
-        {state.style.showRadarGrid && <RegistryControl control={get('style.radarGridOpacity')} state={state} onUpdate={onUpdateState} />}
         <RegistryControl control={get('style.showEmitterHandle')} state={state} onUpdate={onUpdateState} />
       </Accordion>
     </div>

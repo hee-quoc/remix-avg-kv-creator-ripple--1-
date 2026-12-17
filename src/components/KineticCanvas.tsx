@@ -431,7 +431,8 @@ export const KineticCanvas: React.FC<KineticCanvasProps> = ({
       }
 
       // Draw Radar Grid Overlay if enabled
-      if (currentState.style.showRadarGrid) {
+      // Radar overlay removed from the product on request — never drawn, even if a preset sets it.
+      if (false && currentState.style.showRadarGrid) {
         ctx.strokeStyle = currentState.style.accentColor;
         ctx.globalAlpha = currentState.style.radarGridOpacity;
         ctx.lineWidth = 1;

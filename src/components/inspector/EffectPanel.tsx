@@ -184,18 +184,7 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ state, onUpdateState }
 
       {sub === 'wave' && (
         <div className="flex flex-col gap-5">
-          <div className="kv-ctl">
-            <label className="kv-ctl-label">Chế độ máy sóng</label>
-            <Segmented
-              value={state.wave.mode}
-              onChange={(v) => onUpdateState((prev) => ({ ...prev, wave: { ...prev.wave, mode: v as 'stable' | 'flow' } }))}
-              options={[
-                { value: 'stable', label: 'Stable' },
-                { value: 'flow', label: 'Flow' }
-              ]}
-            />
-          </div>
-
+          {/* Stable/Flow lives only on the canvas toolbar now (was duplicated here). */}
           <div className="kv-ctl">
             <label className="kv-ctl-label">Hình dạng sóng</label>
             <div className="grid grid-cols-2 gap-1.5">
