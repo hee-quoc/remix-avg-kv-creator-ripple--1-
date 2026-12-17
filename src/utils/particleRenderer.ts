@@ -176,6 +176,41 @@ function getCachedCharset(raw: string): string[] {
   return cachedCharsetArray;
 }
 
+/**
+ * Charset re-ordered from lightest to heaviest glyph (measured ink coverage), so a wave intensity in
+ * 0..1 can pick a glyph the same way a dot picks its size: '.' in troughs, '%'/'8' on crests.
+ */
+let densityCharsetKey = '';
+let densityCharset: string[] = [];
+function getDensitySortedCharset(chars: string[]): string[] {
+  const key = chars.join('\u0000');
+  if (key === densityCharsetKey && densityCharset.length) return densityCharset;
+  densityCharsetKey = key;
+  let sorted = chars.slice();
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const cx = c.getContext('2d', { willReadFrequently: true })!;
+    cx.font = 'bold 28px "JetBrains Mono", monospace';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    const ink = new Map<string, number>();
+    for (const ch of chars) {
+      cx.clearRect(0, 0, 32, 32);
+      cx.fillText(ch, 16, 16);
+      const d = cx.getImageData(0, 0, 32, 32).data;
+      let sum = 0;
+      for (let i = 3; i < d.length; i += 4) sum += d[i];
+      ink.set(ch, sum);
+    }
+    sorted = chars.slice().sort((a, b) => (ink.get(a) || 0) - (ink.get(b) || 0));
+  } catch {
+    /* no canvas (tests/SSR) — keep the user's order */
+  }
+  densityCharset = sorted;
+  return sorted;
+}
+
 const sharedWaveRes: WaveResult = { value: 0, displacementX: 0, displacementY: 0 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -2465,14 +2500,18 @@ export function computeParticles(
       if (distType === 'random') {
         charIdx = Math.floor(prng(seed, particleIndex) * effectiveCharset.length);
       } else if (distType === 'flow') {
-        const flowHash = Math.floor((sharedWaveRes.value * 8.0 + (x0 + y0) / 100)) % effectiveCharset.length;
-        charIdx = (flowHash + effectiveCharset.length) % effectiveCharset.length;
+        // Wave-driven density ramp: the glyph follows the ripple exactly like a dot's size does —
+        // light glyphs in troughs, heavy ones on crests (was a position hash, which made the
+        // background a noisy field of digits with the rings barely visible).
+        const ramp = getDensitySortedCharset(effectiveCharset);
+        const v = Math.max(0, Math.min(0.999, finalRadius / Math.max(0.1, grid.maxRadius)));
+        charVal = ramp[Math.floor(v * ramp.length)];
       } else if (distType === 'radial') {
         charIdx = (rowIdx + colIdx) % effectiveCharset.length;
       } else {
         charIdx = (colIdx + rowIdx * 3) % effectiveCharset.length;
       }
-      charVal = effectiveCharset[charIdx];
+      if (charVal === undefined) charVal = effectiveCharset[charIdx];
       const baseFontSize = grid.asciiFontSize || 14;
       // Variable size follows finalRadius — the same value every other dot shape is sized by — so
       // ASCII gets the identical ripple: wave amplitude, SDF edge falloff and audio size all apply.
@@ -2484,11 +2523,18 @@ export function computeParticles(
       // than half the pixels of the other shapes and the ripple band was barely visible. Glyphs are
       // now at least ~2.6× the dot radius (a glyph cell ≈ a dot's footprint) and swing harder with
       // the wave (0.45 → 1.15), so crests read as clearly as with Tròn đặc / Gợn sóng.
+      // Same sizing rule as every dot shape: the glyph is a dot of radius finalRadius (≈2.6× radius
+      // per glyph cell). Troughs shrink away and crests grow, so the concentric rings read exactly
+      // like Tròn đặc / Gợn sóng. Glyphs under ~4px are dropped (they'd only render as blur specks —
+      // the dot equivalent is near-invisible too). Fixed-size mode keeps the old flat behaviour.
       const sizeRatio = finalRadius / Math.max(0.1, grid.maxRadius);
       const glyphBase = Math.max(baseFontSize, grid.maxRadius * 2.6);
-      asciiSize = grid.asciiVariableSize === false
-        ? baseFontSize
-        : Math.max(7, Math.round(glyphBase * (0.45 + 0.7 * sizeRatio)));
+      if (grid.asciiVariableSize === false) {
+        asciiSize = baseFontSize;
+      } else {
+        asciiSize = Math.round(glyphBase * sizeRatio);
+        if (asciiSize < 4) charVal = undefined;
+      }
     }
 
     // Data Constellation telemetry label for prominent nodes
