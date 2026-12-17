@@ -3274,7 +3274,7 @@ export function applyPresetToState(presetOrId: Preset | string, currentState?: R
       : currentState?.audio || base.audio,
     isPlaying: true,
     time: 0,
-    previewQuality: currentState?.previewQuality || 'auto',
+    previewQuality: 'auto', // quality picker removed from the toolbar — always adaptive
     audioActive: currentState?.audioActive || false
   };
 

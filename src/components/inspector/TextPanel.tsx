@@ -104,8 +104,6 @@ export const TextPanel: React.FC<TextPanelProps> = ({ state, onUpdateState }) =>
   const maskMode = state.font.maskMode || 'text';
   return (
     <div className="p-4 flex flex-col gap-5">
-      <RegistryControl control={get('font.text')} state={state} onUpdate={onUpdateState} />
-
       <div className="kv-ctl">
         <label className="kv-ctl-label">Loại mask</label>
         <Segmented
@@ -175,60 +173,68 @@ export const TextPanel: React.FC<TextPanelProps> = ({ state, onUpdateState }) =>
         </div>
       )}
 
-      <div>
-        <div className="flex items-center justify-between mb-1.5">
-          <label className="kv-ctl-label">Font</label>
-          {state.font.customFontName && (
-            <span className="text-[10.5px]" style={{ color: 'var(--modified)' }}>
-              Local: {state.font.customFontName}
-            </span>
-          )}
+      {/* Nội dung + font/size/spacing/alignment only drive the TEXT mask (sdf.ts ignores them for
+          Hình học / Logo SVG), so they only show on the "Chữ" tab — mask type sits first. */}
+      {maskMode === 'text' && (
+        <>
+          <RegistryControl control={get('font.text')} state={state} onUpdate={onUpdateState} />
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="kv-ctl-label">Font</label>
+            {state.font.customFontName && (
+              <span className="text-[10.5px]" style={{ color: 'var(--modified)' }}>
+                Local: {state.font.customFontName}
+              </span>
+            )}
+          </div>
+          <select
+            value={state.font.fontFamily}
+            onChange={(e) => onUpdateState((prev) => ({ ...prev, font: { ...prev.font, fontFamily: e.target.value } }))}
+            className="w-full bg-[var(--surface-2)] border border-[var(--border)] rounded-[var(--radius-input)] px-2.5 py-2 text-[13px] mb-2"
+            style={{ color: 'var(--ink)' }}
+          >
+            {[...customFonts, ...FONT_OPTIONS].map((f) => (
+              <option key={f.name} value={f.name}>
+                {f.name} ({f.category})
+              </option>
+            ))}
+          </select>
+          <label className="kv-pill w-full cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            <span>Tải font (.ttf, .otf, .woff, .woff2)</span>
+            <input
+              type="file"
+              accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
+              onChange={handleFontFileUpload}
+              className="hidden"
+            />
+          </label>
         </div>
-        <select
-          value={state.font.fontFamily}
-          onChange={(e) => onUpdateState((prev) => ({ ...prev, font: { ...prev.font, fontFamily: e.target.value } }))}
-          className="w-full bg-[var(--surface-2)] border border-[var(--border)] rounded-[var(--radius-input)] px-2.5 py-2 text-[13px] mb-2"
-          style={{ color: 'var(--ink)' }}
-        >
-          {[...customFonts, ...FONT_OPTIONS].map((f) => (
-            <option key={f.name} value={f.name}>
-              {f.name} ({f.category})
-            </option>
-          ))}
-        </select>
-        <label className="kv-pill w-full cursor-pointer">
-          <Upload className="w-3.5 h-3.5" />
-          <span>Tải font (.ttf, .otf, .woff, .woff2)</span>
-          <input
-            type="file"
-            accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
-            onChange={handleFontFileUpload}
-            className="hidden"
+
+        <div className="grid grid-cols-2 gap-4">
+          <RegistryControl control={get('font.fontSize')} state={state} onUpdate={onUpdateState} unit="px" decimals={0} />
+          <RegistryControl control={get('font.fontWeight')} state={state} onUpdate={onUpdateState} decimals={0} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <RegistryControl control={get('font.letterSpacing')} state={state} onUpdate={onUpdateState} unit="px" decimals={0} />
+          <RegistryControl control={get('font.lineHeight')} state={state} onUpdate={onUpdateState} decimals={2} />
+        </div>
+
+        <div className="kv-ctl">
+          <label className="kv-ctl-label">Căn chữ</label>
+          <Segmented
+            value={state.font.textAlign}
+            onChange={(v) => onUpdateState((prev) => ({ ...prev, font: { ...prev.font, textAlign: v as 'left' | 'center' | 'right' } }))}
+            options={[
+              { value: 'left', label: 'Trái' },
+              { value: 'center', label: 'Giữa' },
+              { value: 'right', label: 'Phải' }
+            ]}
           />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <RegistryControl control={get('font.fontSize')} state={state} onUpdate={onUpdateState} unit="px" decimals={0} />
-        <RegistryControl control={get('font.fontWeight')} state={state} onUpdate={onUpdateState} decimals={0} />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <RegistryControl control={get('font.letterSpacing')} state={state} onUpdate={onUpdateState} unit="px" decimals={0} />
-        <RegistryControl control={get('font.lineHeight')} state={state} onUpdate={onUpdateState} decimals={2} />
-      </div>
-
-      <div className="kv-ctl">
-        <label className="kv-ctl-label">Căn chữ</label>
-        <Segmented
-          value={state.font.textAlign}
-          onChange={(v) => onUpdateState((prev) => ({ ...prev, font: { ...prev.font, textAlign: v as 'left' | 'center' | 'right' } }))}
-          options={[
-            { value: 'left', label: 'Trái' },
-            { value: 'center', label: 'Giữa' },
-            { value: 'right', label: 'Phải' }
-          ]}
-        />
-      </div>
+        </div>
+        </>
+      )}
 
       {/* "Nâng cao" (Đảo ngược mask halftone, Tỉ lệ mask X/Y) removed from the panel on request. */}
     </div>

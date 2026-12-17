@@ -46,20 +46,23 @@ export const AppearancePanel: React.FC<AppearancePanelProps> = ({ state, onUpdat
               key={th.id}
               type="button"
               onClick={() => applyTheme(th)}
-              className="p-2 rounded-[var(--radius-input)] border flex items-center justify-between transition-colors"
+              title={th.name}
+              className="px-2 py-1.5 rounded-[var(--radius-input)] border flex items-center gap-1.5 text-left transition-colors"
               style={{
                 borderColor: state.style.theme === th.id ? 'var(--ink)' : 'var(--border)',
                 background: state.style.theme === th.id ? 'var(--chip)' : 'transparent'
               }}
             >
-              <span className="text-[11px] truncate mr-2" style={{ color: 'var(--ink)', fontWeight: state.style.theme === th.id ? 600 : 400 }}>
-                {th.name}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
+              {/* Overlapping swatches first, then the name (may wrap to 2 lines) — fits the narrower
+                  left column without truncating "Swiss Editorial" / "Neon Scientific". */}
+              <div className="flex items-center -space-x-1 shrink-0">
                 {[th.bg, th.dot, th.accent].map((c, i) => (
                   <span key={i} className="w-2.5 h-2.5 rounded-full border" style={{ backgroundColor: c, borderColor: 'var(--border-strong)' }} />
                 ))}
               </div>
+              <span className="text-[10.5px] leading-tight" style={{ color: 'var(--ink)', fontWeight: state.style.theme === th.id ? 600 : 400 }}>
+                {th.name}
+              </span>
             </button>
           ))}
         </div>

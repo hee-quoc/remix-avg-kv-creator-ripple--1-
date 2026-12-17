@@ -9,6 +9,7 @@ import { InspectorShell } from './components/InspectorShell';
 import { useSettingsHistory } from './hooks/useSettingsHistory';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { TextPanel } from './components/inspector/TextPanel';
+import { AppearancePanel } from './components/inspector/AppearancePanel';
 import { FlipDiscShapePanel } from './components/inspector/FlipDiscShapePanel';
 import { FlipDiscConfig } from './flipDisc/types';
 import { applyFlipDiscPreset, FLIP_DISC_PRESETS } from './flipDisc/presets';
@@ -19,6 +20,56 @@ import { TypographyTilesCanvas } from './typographyTiles/TypographyTilesCanvas';
 import { TypographyTilesControls } from './typographyTiles/TypographyTilesControls';
 import { TypographyTilesHeaderBar } from './typographyTiles/TypographyTilesHeaderBar';
 import ComponentDemo from './dev/ComponentDemo';
+import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
+
+/** Remembers a panel's open/closed state across reloads. */
+function usePersistedFlag(key: string, initial: boolean): [boolean, React.Dispatch<React.SetStateAction<boolean>>] {
+  const [v, setV] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? initial : raw === '1';
+    } catch {
+      return initial;
+    }
+  });
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(key, v ? '1' : '0');
+    } catch {
+      /* storage unavailable — state just won't persist */
+    }
+  }, [key, v]);
+  return [v, setV];
+}
+
+/** Slim strip shown in place of a collapsed side panel — click anywhere on it to expand. */
+const CollapsedPanelRail: React.FC<{ side: 'left' | 'right'; label: string; onOpen: () => void }> = ({ side, label, onOpen }) => (
+  <button
+    type="button"
+    onClick={onOpen}
+    title={`Mở ${label}`}
+    aria-label={`Mở ${label}`}
+    className="w-10 shrink-0 flex flex-col items-center gap-3 pt-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
+  >
+    {side === 'left' ? <PanelLeftOpen className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+    <span className="text-[11px] tracking-wide" style={{ writingMode: 'vertical-rl', fontFamily: 'var(--font-ui)' }}>
+      {label}
+    </span>
+  </button>
+);
+
+/** Small collapse button pinned to a side panel's top corner. */
+const PanelCollapseButton: React.FC<{ side: 'left' | 'right'; label: string; onClose: () => void }> = ({ side, label, onClose }) => (
+  <button
+    type="button"
+    onClick={onClose}
+    title={`Gập ${label}`}
+    aria-label={`Gập ${label}`}
+    className={`absolute top-1/2 -translate-y-1/2 ${side === 'left' ? '-right-3.5' : '-left-3.5'} z-20 w-7 h-7 flex items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--muted)] hover:text-[var(--ink)] shadow-sm transition-colors`}
+  >
+    {side === 'left' ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelRightClose className="w-3.5 h-3.5" />}
+  </button>
+);
 
 type EngineMode = 'kinetic' | 'flip_disc' | 'typography_tiles';
 
@@ -41,7 +92,9 @@ export default function App() {
   // always drops back to `null`, abandoning whatever redo trail existed — same as any standard
   // undo/redo stack once a fresh edit branches off from a undone state.
   const [historyCursor, setHistoryCursor] = useState<number | null>(null);
-  const [isControlsOpen, setIsControlsOpen] = useState(true);
+  const [isControlsOpen, setIsControlsOpen] = usePersistedFlag('kv.panel.right.open', true);
+  const [isTextPanelOpen, setIsTextPanelOpen] = usePersistedFlag('kv.panel.left.open', true);
+  const isLg = useMediaQuery('(min-width: 1024px)');
   // Wide enough for three columns: Text on the left, canvas + presets in the middle, effects on the right.
   const isWide = useMediaQuery('(min-width: 1280px)');
   const [fps, setFps] = useState(60);
@@ -239,19 +292,30 @@ export default function App() {
       />
 
       <div className="flex-1 flex overflow-hidden gap-4 p-4 min-h-0">
-        {isControlsOpen && isWide && (
-          <aside
-            className="kv-compact w-[320px] shrink-0 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-y-auto text-[var(--ink)]"
-            style={{ fontFamily: 'var(--font-ui)' }}
-            aria-label={isFlipDisc ? 'Hình dạng' : 'Text'}
-          >
-            {isFlipDisc ? (
-              <FlipDiscShapePanel config={flipDiscConfig} onUpdateConfig={handleUpdateFlipDiscConfig} />
-            ) : (
-              <TextPanel state={state} onUpdateState={handleUpdateState} />
-            )}
-          </aside>
-        )}
+        {isWide &&
+          (isTextPanelOpen ? (
+            <div className="relative w-[272px] shrink-0 min-h-0 flex">
+              <PanelCollapseButton side="left" label={isFlipDisc ? 'Hình dạng' : 'Text'} onClose={() => setIsTextPanelOpen(false)} />
+              <aside
+                className="kv-compact flex-1 min-w-0 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-y-auto text-[var(--ink)]"
+                style={{ fontFamily: 'var(--font-ui)' }}
+                aria-label={isFlipDisc ? 'Hình dạng' : 'Text'}
+              >
+                {isFlipDisc ? (
+                  <FlipDiscShapePanel config={flipDiscConfig} onUpdateConfig={handleUpdateFlipDiscConfig} />
+                ) : (
+                  <>
+                    <TextPanel state={state} onUpdateState={handleUpdateState} />
+                    {/* Màu sắc moved here from the right rail on wide screens, under Text. */}
+                    <div className="mx-4 border-t border-[var(--border)]" />
+                    <AppearancePanel state={state} onUpdateState={handleUpdateState} />
+                  </>
+                )}
+              </aside>
+            </div>
+          ) : (
+            <CollapsedPanelRail side="left" label={isFlipDisc ? 'Hình dạng' : 'Text'} onOpen={() => setIsTextPanelOpen(true)} />
+          ))}
 
         <div className="flex-1 min-w-0 flex flex-col gap-3.5 min-h-0">
           <div className="flex-1 relative min-h-0">
@@ -288,6 +352,10 @@ export default function App() {
           />
         </div>
 
+        {!isControlsOpen && isLg && (
+          <CollapsedPanelRail side="right" label="Bảng điều khiển" onOpen={() => setIsControlsOpen(true)} />
+        )}
+
         {isControlsOpen && (
           <>
             {/* Backdrop — only below the lg breakpoint, where the inspector becomes an overlay
@@ -297,8 +365,9 @@ export default function App() {
             <div
               className="kv-compact fixed inset-x-0 bottom-0 h-[75vh] rounded-t-[var(--radius-card)] z-40 overflow-hidden
                          md:inset-x-auto md:bottom-auto md:top-0 md:right-0 md:h-full md:w-[380px] md:rounded-t-none md:rounded-l-[var(--radius-card)]
-                         lg:static lg:w-[400px] lg:h-auto lg:rounded-[var(--radius-card)] lg:z-auto lg:shrink-0"
+                         lg:relative lg:overflow-visible lg:w-[344px] lg:h-auto lg:rounded-[var(--radius-card)] lg:z-auto lg:shrink-0"
             >
+              {isLg && <PanelCollapseButton side="right" label="bảng điều khiển" onClose={() => setIsControlsOpen(false)} />}
               <InspectorShell
                 engineMode={isFlipDisc ? 'flip_disc' : 'kinetic'}
                 state={state}

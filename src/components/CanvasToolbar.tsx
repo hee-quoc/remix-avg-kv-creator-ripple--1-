@@ -1,5 +1,5 @@
 import React from 'react';
-import { RenderState, PreviewQuality } from '../types';
+import { RenderState } from '../types';
 import { Segmented, PillButton } from './ui';
 import { Play, Pause } from 'lucide-react';
 
@@ -16,11 +16,6 @@ interface CanvasToolbarProps {
   flipDiscTileCount?: number;
 }
 
-const QUALITY_OPTIONS: { value: PreviewQuality; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'high', label: 'High' },
-  { value: 'performance', label: 'Perf' }
-];
 
 /**
  * Redesign V1-B, Phase P3 — the canvas's own floating toolbar (spec section 3), absolutely positioned
@@ -83,11 +78,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
         </span>
         {!isFlipDisc && (
           <>
-            <Segmented
-              value={state.previewQuality || 'auto'}
-              onChange={(v) => onUpdateState((prev) => ({ ...prev, previewQuality: v as PreviewQuality }))}
-              options={QUALITY_OPTIONS.map((q) => ({ value: q.value, label: q.label }))}
-            />
+            {/* Auto / High / Perf removed on request — preview quality stays on 'auto' (adaptive). */}
             <PillButton
               variant={state.grid.hideBackgroundDots ? 'active' : 'default'}
               onClick={() => onUpdateState((prev) => ({ ...prev, grid: { ...prev.grid, hideBackgroundDots: !prev.grid.hideBackgroundDots } }))}

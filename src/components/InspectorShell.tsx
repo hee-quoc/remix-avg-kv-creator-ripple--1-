@@ -87,13 +87,14 @@ export const InspectorShell: React.FC<InspectorShellProps> = ({
   const [rail, setRail] = useState<RailItem>('effect');
   const isFlipDisc = engineMode === 'flip_disc';
   const railItems = (isFlipDisc ? FLIP_DISC_RAIL_ITEMS : KINETIC_RAIL_ITEMS).filter(
-    (item) => showTextInRail || item.id !== 'text'
+    // Wide screens: Text AND (Kinetic) Màu sắc live in App's left column instead of the rail.
+    (item) => showTextInRail || (item.id !== 'text' && (isFlipDisc || item.id !== 'appearance'))
   );
 
   // Text moved out to the left column (viewport widened) while it was the open rail slot.
   useEffect(() => {
-    if (!showTextInRail && rail === 'text') setRail('effect');
-  }, [showTextInRail, rail]);
+    if (!showTextInRail && (rail === 'text' || (!isFlipDisc && rail === 'appearance'))) setRail('effect');
+  }, [showTextInRail, rail, isFlipDisc]);
 
   return (
     <aside
